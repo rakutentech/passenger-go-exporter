@@ -6,6 +6,7 @@ package passenger
 
 import (
 	"bufio"
+	"encoding/json"
 	"net"
 	"net/http"
 	"os"
@@ -16,6 +17,7 @@ import (
 // Passenger6Server implements the passenger.Server interface.
 type Passenger6Server struct {
 	instanceDir       string
+	instanceID        string
 	basicAuthPassword string
 }
 
@@ -62,6 +64,11 @@ func (s *Passenger6Server) IsEnabled() bool {
 	return true
 }
 
+// InstanceID returns the identifier of the server instance.
+func (s *Passenger6Server) InstanceID() string {
+	return s.instanceID
+}
+
 // connect is connecting the passenger application through unix socket.
 func (s *Passenger6Server) connect() (net.Conn, error) {
 	proto := "unix"
@@ -90,8 +97,20 @@ func (f *Passenger6ServerFactory) NewInstance(homedir string) Server {
 		return nil
 	}
 
+	var instanceID string
+	propFile := filepath.Join(homedir, "properties.json")
+	if propBytes, err := os.ReadFile(propFile); err == nil {
+		var props map[string]interface{}
+		if err := json.Unmarshal(propBytes, &props); err == nil {
+			if name, ok := props["name"].(string); ok {
+				instanceID = name
+			}
+		}
+	}
+
 	server := Passenger6Server{}
 	server.instanceDir = homedir
+	server.instanceID = instanceID
 	server.basicAuthPassword = string(bytes)
 
 	if server.IsEnabled() {

@@ -8,6 +8,8 @@ package passenger
 type Server interface {
 	// Metrics returns Passenger Application Status.
 	Metrics() (*PoolInfo, error)
+	// InstanceID returns the identifier of the server instance.
+	InstanceID() string
 	// IsEnabled returns Server Instance status.
 	//
 	// If returns false, this instance is not valid.
