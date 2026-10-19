@@ -20,15 +20,15 @@ import (
 //
 // https://godoc.org/github.com/prometheus/client_golang/prometheus#Collector
 type Collector struct {
-	server passenger.Server
-	logger log.Logger
+	servers []passenger.Server
+	logger   log.Logger
 }
 
 // NewCollector creates new Collector instance.
-func NewCollector(server passenger.Server, logger log.Logger) *Collector {
+func NewCollector(servers []passenger.Server, logger log.Logger) *Collector {
 	return &Collector{
-		server: server,
-		logger: logger,
+		servers: servers,
+		logger:   logger,
 	}
 }
 
