@@ -119,39 +119,32 @@ func (f *Passenger6ServerFactory) NewInstance(homedir string) Server {
 	return nil
 }
 
-// FindInstance implements the passenger.ServerFactory interface.
+// FindInstances implements the passenger.ServerFactory interface.
 //
 // search based on TMPDIR and PASSENGER_INSTANCE_REGISTRY_DIR dir.
-func (f *Passenger6ServerFactory) FindInstance() Server {
+func (f *Passenger6ServerFactory) FindInstances() []Server {
 	baseDirs := [2]string{
 		os.Getenv("PASSENGER_INSTANCE_REGISTRY_DIR"),
 		os.TempDir(),
 	}
+	var instances []Server
 	for _, dir := range baseDirs {
 		if dir == "" {
 			continue
 		}
-		if server := f.findInstanceFirstOne(dir); server != nil {
-			return server
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			continue
 		}
-	}
-	return nil
-}
 
-// findInstanceFirstOne searches a Passenger Instance.
-func (f *Passenger6ServerFactory) findInstanceFirstOne(dirname string) Server {
-	files, err := os.ReadDir(dirname)
-	if err != nil {
-		return nil
-	}
-
-	for _, file := range files {
-		if strings.HasPrefix(file.Name(), "passenger.") {
-			homedir := filepath.Join(dirname, file.Name())
-			if server := f.NewInstance(homedir); server != nil {
-				return server
+		for _, file := range files {
+			if strings.HasPrefix(file.Name(), "passenger.") {
+				homedir := filepath.Join(dir, file.Name())
+				if server := f.NewInstance(homedir); server != nil {
+					instances = append(instances, server)
+				}
 			}
 		}
 	}
-	return nil
+	return instances
 }

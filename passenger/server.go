@@ -20,8 +20,8 @@ type Server interface {
 type ServerFactory interface {
 	// NewInstance creates new Server instance.
 	NewInstance(string) Server
-	// FindInstance search and create new Server instance.
-	FindInstance() Server
+	// FindInstances search and create new Server instances.
+	FindInstances() []Server
 }
 
 // Context is Passenger Application Context.
