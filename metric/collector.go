@@ -6,6 +6,7 @@ package metric
 
 import (
 	"strings"
+	"time"
 
 	"github.com/go-kit/log"
 	"github.com/go-kit/log/level"
@@ -20,15 +21,19 @@ import (
 //
 // https://godoc.org/github.com/prometheus/client_golang/prometheus#Collector
 type Collector struct {
-	servers []passenger.Server
-	logger   log.Logger
+	factory    passenger.ServerFactory
+	servers    []passenger.Server
+	lastUpdate time.Time
+	logger     log.Logger
 }
 
 // NewCollector creates new Collector instance.
-func NewCollector(servers []passenger.Server, logger log.Logger) *Collector {
+func NewCollector(factory passenger.ServerFactory, servers []passenger.Server, logger log.Logger) *Collector {
 	return &Collector{
-		servers: servers,
-		logger:   logger,
+		factory:    factory,
+		servers:    servers,
+		lastUpdate: time.Now(),
+		logger:     logger,
 	}
 }
 
@@ -42,10 +47,19 @@ func (collector *Collector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- ProcessProcessedCounterDesc
 }
 
+func (collector *Collector) updateServers() {
+	if time.Since(collector.lastUpdate) < 5*time.Minute {
+		return
+	}
+	collector.servers = collector.factory.FindInstances()
+	collector.lastUpdate = time.Now()
+}
+
 // Collect implements the prometheus.Collector interface.
 //
 // Get new metrics from passenger,and send them.
 func (collector *Collector) Collect(ch chan<- prometheus.Metric) {
+	collector.updateServers()
 	for _, server := range collector.servers {
 		info, err := server.Metrics()
 		if err != nil {
