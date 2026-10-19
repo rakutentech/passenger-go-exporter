@@ -52,16 +52,17 @@ func (collector *Collector) Collect(ch chan<- prometheus.Metric) {
 		_ = level.Error(collector.logger).Log(logging.Msg("restart process."))
 		panic(err)
 	}
+	instanceID := collector.server.InstanceID()
 	for _, sg := range info.SuperGroups {
 		shortName := sg.Group.Name
 		if i := strings.LastIndex(shortName, "/"); i > 0 {
 			shortName = shortName[i+1:]
 		}
-		ch <- prometheus.MustNewConstMetric(WaitListSizeGaugeDesc, prometheus.GaugeValue, float64(sg.Group.GetWaitListSize), shortName)
-		ch <- prometheus.MustNewConstMetric(ProcessCountGaugeDesc, prometheus.GaugeValue, float64(len(sg.Group.Processes)), shortName)
+		ch <- prometheus.MustNewConstMetric(WaitListSizeGaugeDesc, prometheus.GaugeValue, float64(sg.Group.GetWaitListSize), instanceID, shortName)
+		ch <- prometheus.MustNewConstMetric(ProcessCountGaugeDesc, prometheus.GaugeValue, float64(len(sg.Group.Processes)), instanceID, shortName)
 		for _, p := range sg.Group.Processes {
-			ch <- prometheus.MustNewConstMetric(ProcessRealMemoryBytesGaugeDesc, prometheus.GaugeValue, float64(p.RealMemory*1024), shortName, p.PID)
-			ch <- prometheus.MustNewConstMetric(ProcessProcessedCounterDesc, prometheus.CounterValue, float64(p.Processed), shortName, p.PID)
+			ch <- prometheus.MustNewConstMetric(ProcessRealMemoryBytesGaugeDesc, prometheus.GaugeValue, float64(p.RealMemory*1024), instanceID, shortName, p.PID)
+			ch <- prometheus.MustNewConstMetric(ProcessProcessedCounterDesc, prometheus.CounterValue, float64(p.Processed), instanceID, shortName, p.PID)
 		}
 	}
 }
