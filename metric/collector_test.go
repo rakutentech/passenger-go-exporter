@@ -90,3 +90,51 @@ func TestCollectError(t *testing.T) {
 	}
 	assert.Equal(t, 0, count)
 }
+
+func TestCollectMultiInstance(t *testing.T) {
+	factory := &MockServerFactory{Servers: []passenger.Server{MockServer{}, MockServer{}}}
+	logger := logging.NewLogger("logfmt", "info")
+
+	collector := NewCollector(factory, logger)
+
+	metrics := []*prometheus.Desc{
+		WaitListSizeGaugeDesc,
+		ProcessCountGaugeDesc,
+		ProcessRealMemoryBytesGaugeDesc,
+		ProcessProcessedCounterDesc,
+	}
+
+	metricch := make(chan prometheus.Metric, len(metrics)*2)
+	collector.Collect(metricch)
+	close(metricch)
+
+	count := 0
+	for range metricch {
+		count++
+	}
+	assert.Equal(t, 8, count)
+}
+
+func TestCollectPartialError(t *testing.T) {
+	factory := &MockServerFactory{Servers: []passenger.Server{ErrorMockServer{}, MockServer{}}}
+	logger := logging.NewLogger("logfmt", "info")
+
+	collector := NewCollector(factory, logger)
+
+	metrics := []*prometheus.Desc{
+		WaitListSizeGaugeDesc,
+		ProcessCountGaugeDesc,
+		ProcessRealMemoryBytesGaugeDesc,
+		ProcessProcessedCounterDesc,
+	}
+
+	metricch := make(chan prometheus.Metric, len(metrics))
+	collector.Collect(metricch)
+	close(metricch)
+
+	count := 0
+	for range metricch {
+		count++
+	}
+	assert.Equal(t, 4, count)
+}
