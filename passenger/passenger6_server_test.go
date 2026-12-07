@@ -68,6 +68,26 @@ func TestFindInstancesUsePassenger(t *testing.T) {
 	assert.Nil(t, err)
 }
 
+func TestFindInstancesReturnsAll(t *testing.T) {
+	home, err := os.MkdirTemp(os.TempDir(), "go-unit.*")
+	if err != nil {
+		assert.Error(t, err)
+	}
+	defer os.RemoveAll(home)
+
+	_, cleanup1 := createDummyPassengerInstance(t, home)
+	defer cleanup1()
+	_, cleanup2 := createDummyPassengerInstance(t, home)
+	defer cleanup2()
+
+	os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", home)
+	defer os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", "")
+
+	factory := &Passenger6ServerFactory{}
+	servers := factory.FindInstances()
+	assert.Len(t, servers, 2)
+}
+
 func createDummyPassengerDir(dirname string) (string, string, error) {
 	home, err := os.MkdirTemp(dirname, "go-unit.*")
 	if err != nil {
@@ -183,4 +203,44 @@ func TestFindInstancesXMLNotConnect(t *testing.T) {
 	factory := &Passenger6ServerFactory{}
 	servers := factory.FindInstances()
 	assert.Empty(t, servers) // because of not connect.
+}
+
+func TestNewInstanceInstanceID(t *testing.T) {
+	_, passengerHome, err := createDummyPassengerDir(os.TempDir())
+	if err != nil {
+		assert.Error(t, err)
+	}
+	cleanup := startFakeAgentSocket(t, passengerHome)
+	defer cleanup()
+
+	factory := Passenger6ServerFactory{}
+
+	// no properties.json: instance ID is empty.
+	server := factory.NewInstance(passengerHome)
+	assert.NotNil(t, server)
+	assert.Equal(t, "", server.InstanceID())
+
+	// properties.json with name: instance ID is read from it.
+	if err := os.WriteFile(filepath.Join(passengerHome, "properties.json"), []byte(`{"name":"my-app"}`), 0644); err != nil {
+		assert.Error(t, err)
+	}
+	server = factory.NewInstance(passengerHome)
+	assert.NotNil(t, server)
+	assert.Equal(t, "my-app", server.InstanceID())
+
+	// properties.json without name key: instance ID is empty.
+	if err := os.WriteFile(filepath.Join(passengerHome, "properties.json"), []byte(`{"other":"value"}`), 0644); err != nil {
+		assert.Error(t, err)
+	}
+	server = factory.NewInstance(passengerHome)
+	assert.NotNil(t, server)
+	assert.Equal(t, "", server.InstanceID())
+
+	// broken properties.json: instance ID is empty, error is ignored.
+	if err := os.WriteFile(filepath.Join(passengerHome, "properties.json"), []byte(`not-json`), 0644); err != nil {
+		assert.Error(t, err)
+	}
+	server = factory.NewInstance(passengerHome)
+	assert.NotNil(t, server)
+	assert.Equal(t, "", server.InstanceID())
 }
