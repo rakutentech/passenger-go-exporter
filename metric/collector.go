@@ -22,16 +22,16 @@ import (
 // https://godoc.org/github.com/prometheus/client_golang/prometheus#Collector
 type Collector struct {
 	factory    passenger.ServerFactory
-	servers    []passenger.Server
+	servers    []passenger.Server // list of found instances
 	lastUpdate time.Time
 	logger     log.Logger
 }
 
 // NewCollector creates new Collector instance.
-func NewCollector(factory passenger.ServerFactory, servers []passenger.Server, logger log.Logger) *Collector {
+func NewCollector(factory passenger.ServerFactory, logger log.Logger) *Collector {
 	return &Collector{
 		factory:    factory,
-		servers:    servers,
+		servers:    factory.FindInstances(),
 		lastUpdate: time.Now(),
 		logger:     logger,
 	}

@@ -49,7 +49,7 @@ func main() {
 	_ = level.Info(logger).Log(logging.Msgf("Found %d passenger instance(s).", len(servers)))
 
 	// Collector setup.
-	collector := metric.NewCollector(factory, servers, logger)
+	collector := metric.NewCollector(factory, logger)
 	prometheus.MustRegister(collector)
 	_ = level.Info(logger).Log(logging.Msgf("Starting passenger-go-exporter[port %d]", *listenPort))
 
