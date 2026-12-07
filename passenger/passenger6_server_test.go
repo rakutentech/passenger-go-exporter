@@ -49,7 +49,7 @@ func TestNewInstanceCheckPasswordFile(t *testing.T) {
 	assert.Nil(t, server)
 }
 
-func TestFindInstanceUsePassenger(t *testing.T) {
+func TestFindInstancesUsePassenger(t *testing.T) {
 	if os.Getenv("USE_PASSENGER") != "true" {
 		t.Skip("This test should be execute after build only.")
 	}
@@ -58,10 +58,10 @@ func TestFindInstanceUsePassenger(t *testing.T) {
 	defer os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.NotNil(t, server) // because of not connect.
+	servers := factory.FindInstances()
+	assert.NotEmpty(t, servers)
 
-	pool, err := server.Metrics()
+	pool, err := servers[0].Metrics()
 	assert.NotNil(t, pool)
 	fmt.Printf("%+v", pool)
 	assert.Nil(t, err)
@@ -88,7 +88,7 @@ func createDummyPassengerDir(dirname string) (string, string, error) {
 	return home, passengerHome, nil
 }
 
-func TestFindInstanceTmpDir(t *testing.T) {
+func TestFindInstancesTmpDir(t *testing.T) {
 	home, _, err := createDummyPassengerDir(os.TempDir())
 	if err != nil {
 		assert.Error(t, err)
@@ -97,12 +97,11 @@ func TestFindInstanceTmpDir(t *testing.T) {
 	defer os.Setenv("TMPDIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server)
-
+	servers := factory.FindInstances()
+	assert.Empty(t, servers)
 }
 
-func TestFindInstanceRegDir(t *testing.T) {
+func TestFindInstancesRegDir(t *testing.T) {
 	home, _, err := createDummyPassengerDir(os.TempDir())
 	if err != nil {
 		assert.Error(t, err)
@@ -111,29 +110,29 @@ func TestFindInstanceRegDir(t *testing.T) {
 	defer os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server)
+	servers := factory.FindInstances()
+	assert.Empty(t, servers)
 }
 
-func TestFindInstanceNotFound(t *testing.T) {
+func TestFindInstancesNotFound(t *testing.T) {
 	os.Setenv("TMPDIR", os.TempDir())
 	defer os.Setenv("TMPDIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server)
+	servers := factory.FindInstances()
+	assert.Empty(t, servers)
 }
 
-func TestFindInstanceNotDir(t *testing.T) {
+func TestFindInstancesNotDir(t *testing.T) {
 	os.Setenv("TMPDIR", "not-exists")
 	defer os.Setenv("TMPDIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server)
+	servers := factory.FindInstances()
+	assert.Empty(t, servers)
 }
 
-func TestFindInstanceXMLNotConnect(t *testing.T) {
+func TestFindInstancesXMLNotConnect(t *testing.T) {
 	home, _, err := createDummyPassengerDir(os.TempDir())
 	if err != nil {
 		assert.Error(t, err)
@@ -142,6 +141,6 @@ func TestFindInstanceXMLNotConnect(t *testing.T) {
 	defer os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server) // because of not connect.
+	servers := factory.FindInstances()
+	assert.Empty(t, servers) // because of not connect.
 }
