@@ -6,6 +6,7 @@ package passenger
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -86,6 +87,45 @@ func createDummyPassengerDir(dirname string) (string, string, error) {
 		return "", "", err
 	}
 	return home, passengerHome, nil
+}
+
+func createDummyPassengerInstance(t *testing.T, dirname string) (string, func()) {
+	t.Helper()
+	passengerHome, err := os.MkdirTemp(dirname, "passenger.*")
+	if err != nil {
+		t.Fatalf("mkdir temp failed[%s]", err.Error())
+	}
+	err = os.WriteFile(filepath.Join(passengerHome, "creation_finalized"), []byte{}, 0644)
+	if err != nil {
+		t.Fatalf("write file failed[%s]", err.Error())
+	}
+	err = os.WriteFile(filepath.Join(passengerHome, "read_only_admin_password.txt"), []byte("dummy"), 0644)
+	if err != nil {
+		t.Fatalf("write file failed[%s]", err.Error())
+	}
+	cleanupSocket := startFakeAgentSocket(t, passengerHome)
+	cleanup := func() {
+		cleanupSocket()
+		os.RemoveAll(passengerHome)
+	}
+	return passengerHome, cleanup
+}
+
+func startFakeAgentSocket(t *testing.T, passengerHome string) func() {
+	t.Helper()
+	agentDir := filepath.Join(passengerHome, "agents.s")
+	if err := os.MkdirAll(agentDir, 0755); err != nil {
+		t.Fatalf("mkdir failed[%s]", err.Error())
+	}
+	addr := filepath.Join(agentDir, "core_api")
+	listener, err := net.Listen("unix", addr)
+	if err != nil {
+		t.Fatalf("listen failed[%s]", err.Error())
+	}
+	return func() {
+		listener.Close()
+		os.Remove(addr)
+	}
 }
 
 func TestFindInstancesTmpDir(t *testing.T) {
