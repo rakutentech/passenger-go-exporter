@@ -22,8 +22,15 @@ fetched=false
 for i in $(seq 1 10); do
   kubectl delete pod curl -n test --ignore-not-found=true --wait=true > /dev/null
   kubectl run curl -n test --restart=Never --image=curlimages/curl:latest -- -sf http://${POD_IP}:9768/metrics
-  kubectl wait -n test pod/curl --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s
-  kubectl logs -n test pod/curl > metrics.txt
+  # wait for either terminal phase so that a failed curl is retried promptly
+  for _ in $(seq 1 60); do
+    phase=$(kubectl get pod curl -n test -o jsonpath='{.status.phase}')
+    if [ "${phase}" = "Succeeded" ] || [ "${phase}" = "Failed" ]; then
+      break
+    fi
+    sleep 1
+  done
+  kubectl logs -n test pod/curl > metrics.txt || true
   if grep -q "^passenger_go_" metrics.txt; then
     fetched=true
     break
