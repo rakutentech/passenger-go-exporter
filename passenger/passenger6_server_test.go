@@ -6,6 +6,7 @@ package passenger
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -49,7 +50,7 @@ func TestNewInstanceCheckPasswordFile(t *testing.T) {
 	assert.Nil(t, server)
 }
 
-func TestFindInstanceUsePassenger(t *testing.T) {
+func TestFindInstancesUsePassenger(t *testing.T) {
 	if os.Getenv("USE_PASSENGER") != "true" {
 		t.Skip("This test should be execute after build only.")
 	}
@@ -58,13 +59,33 @@ func TestFindInstanceUsePassenger(t *testing.T) {
 	defer os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.NotNil(t, server) // because of not connect.
+	servers := factory.FindInstances()
+	assert.NotEmpty(t, servers)
 
-	pool, err := server.Metrics()
+	pool, err := servers[0].Metrics()
 	assert.NotNil(t, pool)
 	fmt.Printf("%+v", pool)
 	assert.Nil(t, err)
+}
+
+func TestFindInstancesReturnsAll(t *testing.T) {
+	home, err := os.MkdirTemp(os.TempDir(), "go-unit.*")
+	if err != nil {
+		assert.Error(t, err)
+	}
+	defer os.RemoveAll(home)
+
+	_, cleanup1 := createDummyPassengerInstance(t, home)
+	defer cleanup1()
+	_, cleanup2 := createDummyPassengerInstance(t, home)
+	defer cleanup2()
+
+	os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", home)
+	defer os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", "")
+
+	factory := &Passenger6ServerFactory{}
+	servers := factory.FindInstances()
+	assert.Len(t, servers, 2)
 }
 
 func createDummyPassengerDir(dirname string) (string, string, error) {
@@ -88,7 +109,46 @@ func createDummyPassengerDir(dirname string) (string, string, error) {
 	return home, passengerHome, nil
 }
 
-func TestFindInstanceTmpDir(t *testing.T) {
+func createDummyPassengerInstance(t *testing.T, dirname string) (string, func()) {
+	t.Helper()
+	passengerHome, err := os.MkdirTemp(dirname, "passenger.*")
+	if err != nil {
+		t.Fatalf("mkdir temp failed[%s]", err.Error())
+	}
+	err = os.WriteFile(filepath.Join(passengerHome, "creation_finalized"), []byte{}, 0644)
+	if err != nil {
+		t.Fatalf("write file failed[%s]", err.Error())
+	}
+	err = os.WriteFile(filepath.Join(passengerHome, "read_only_admin_password.txt"), []byte("dummy"), 0644)
+	if err != nil {
+		t.Fatalf("write file failed[%s]", err.Error())
+	}
+	cleanupSocket := startFakeAgentSocket(t, passengerHome)
+	cleanup := func() {
+		cleanupSocket()
+		os.RemoveAll(passengerHome)
+	}
+	return passengerHome, cleanup
+}
+
+func startFakeAgentSocket(t *testing.T, passengerHome string) func() {
+	t.Helper()
+	agentDir := filepath.Join(passengerHome, "agents.s")
+	if err := os.MkdirAll(agentDir, 0755); err != nil {
+		t.Fatalf("mkdir failed[%s]", err.Error())
+	}
+	addr := filepath.Join(agentDir, "core_api")
+	listener, err := net.Listen("unix", addr)
+	if err != nil {
+		t.Fatalf("listen failed[%s]", err.Error())
+	}
+	return func() {
+		listener.Close()
+		os.Remove(addr)
+	}
+}
+
+func TestFindInstancesTmpDir(t *testing.T) {
 	home, _, err := createDummyPassengerDir(os.TempDir())
 	if err != nil {
 		assert.Error(t, err)
@@ -97,12 +157,11 @@ func TestFindInstanceTmpDir(t *testing.T) {
 	defer os.Setenv("TMPDIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server)
-
+	servers := factory.FindInstances()
+	assert.Empty(t, servers)
 }
 
-func TestFindInstanceRegDir(t *testing.T) {
+func TestFindInstancesRegDir(t *testing.T) {
 	home, _, err := createDummyPassengerDir(os.TempDir())
 	if err != nil {
 		assert.Error(t, err)
@@ -111,29 +170,29 @@ func TestFindInstanceRegDir(t *testing.T) {
 	defer os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server)
+	servers := factory.FindInstances()
+	assert.Empty(t, servers)
 }
 
-func TestFindInstanceNotFound(t *testing.T) {
+func TestFindInstancesNotFound(t *testing.T) {
 	os.Setenv("TMPDIR", os.TempDir())
 	defer os.Setenv("TMPDIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server)
+	servers := factory.FindInstances()
+	assert.Empty(t, servers)
 }
 
-func TestFindInstanceNotDir(t *testing.T) {
+func TestFindInstancesNotDir(t *testing.T) {
 	os.Setenv("TMPDIR", "not-exists")
 	defer os.Setenv("TMPDIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server)
+	servers := factory.FindInstances()
+	assert.Empty(t, servers)
 }
 
-func TestFindInstanceXMLNotConnect(t *testing.T) {
+func TestFindInstancesXMLNotConnect(t *testing.T) {
 	home, _, err := createDummyPassengerDir(os.TempDir())
 	if err != nil {
 		assert.Error(t, err)
@@ -142,6 +201,46 @@ func TestFindInstanceXMLNotConnect(t *testing.T) {
 	defer os.Setenv("PASSENGER_INSTANCE_REGISTRY_DIR", "")
 
 	factory := &Passenger6ServerFactory{}
-	server := factory.FindInstance()
-	assert.Nil(t, server) // because of not connect.
+	servers := factory.FindInstances()
+	assert.Empty(t, servers) // because of not connect.
+}
+
+func TestNewInstanceInstanceID(t *testing.T) {
+	_, passengerHome, err := createDummyPassengerDir(os.TempDir())
+	if err != nil {
+		assert.Error(t, err)
+	}
+	cleanup := startFakeAgentSocket(t, passengerHome)
+	defer cleanup()
+
+	factory := Passenger6ServerFactory{}
+
+	// no properties.json: instance ID is empty.
+	server := factory.NewInstance(passengerHome)
+	assert.NotNil(t, server)
+	assert.Equal(t, "", server.InstanceID())
+
+	// properties.json with name: instance ID is read from it.
+	if err := os.WriteFile(filepath.Join(passengerHome, "properties.json"), []byte(`{"name":"my-app"}`), 0644); err != nil {
+		assert.Error(t, err)
+	}
+	server = factory.NewInstance(passengerHome)
+	assert.NotNil(t, server)
+	assert.Equal(t, "my-app", server.InstanceID())
+
+	// properties.json without name key: instance ID is empty.
+	if err := os.WriteFile(filepath.Join(passengerHome, "properties.json"), []byte(`{"other":"value"}`), 0644); err != nil {
+		assert.Error(t, err)
+	}
+	server = factory.NewInstance(passengerHome)
+	assert.NotNil(t, server)
+	assert.Equal(t, "", server.InstanceID())
+
+	// broken properties.json: instance ID is empty, error is ignored.
+	if err := os.WriteFile(filepath.Join(passengerHome, "properties.json"), []byte(`not-json`), 0644); err != nil {
+		assert.Error(t, err)
+	}
+	server = factory.NewInstance(passengerHome)
+	assert.NotNil(t, server)
+	assert.Equal(t, "", server.InstanceID())
 }

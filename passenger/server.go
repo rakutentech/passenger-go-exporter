@@ -8,6 +8,8 @@ package passenger
 type Server interface {
 	// Metrics returns Passenger Application Status.
 	Metrics() (*PoolInfo, error)
+	// InstanceID returns the identifier of the server instance.
+	InstanceID() string
 	// IsEnabled returns Server Instance status.
 	//
 	// If returns false, this instance is not valid.
@@ -18,8 +20,8 @@ type Server interface {
 type ServerFactory interface {
 	// NewInstance creates new Server instance.
 	NewInstance(string) Server
-	// FindInstance search and create new Server instance.
-	FindInstance() Server
+	// FindInstances search and create new Server instances.
+	FindInstances() []Server
 }
 
 // Context is Passenger Application Context.

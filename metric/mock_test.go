@@ -32,6 +32,10 @@ func (s MockServer) Metrics() (*passenger.PoolInfo, error) {
 	return pool, nil
 }
 
+func (s MockServer) InstanceID() string {
+	return "mock-instance"
+}
+
 func (s MockServer) IsEnabled() bool {
 	return true
 }
@@ -47,6 +51,25 @@ func (s ErrorMockServer) Metrics() (*passenger.PoolInfo, error) {
 	return nil, errors.New("mock error")
 }
 
+func (s ErrorMockServer) InstanceID() string {
+	return "error-instance"
+}
+
 func (s ErrorMockServer) IsEnabled() bool {
 	return true
+}
+
+// MockServerFactory is mock that returns predefined servers.
+type MockServerFactory struct {
+	Servers []passenger.Server
+}
+
+// NewInstance implements the passenger.ServerFactory interface.
+func (f *MockServerFactory) NewInstance(homedir string) passenger.Server {
+	return nil
+}
+
+// FindInstances implements the passenger.ServerFactory interface.
+func (f *MockServerFactory) FindInstances() []passenger.Server {
+	return f.Servers
 }

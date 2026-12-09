@@ -6,6 +6,7 @@ package metric
 
 import (
 	"strings"
+	"time"
 
 	"github.com/go-kit/log"
 	"github.com/go-kit/log/level"
@@ -20,15 +21,19 @@ import (
 //
 // https://godoc.org/github.com/prometheus/client_golang/prometheus#Collector
 type Collector struct {
-	server passenger.Server
-	logger log.Logger
+	factory    passenger.ServerFactory
+	servers    []passenger.Server // list of found instances
+	lastUpdate time.Time
+	logger     log.Logger
 }
 
 // NewCollector creates new Collector instance.
-func NewCollector(server passenger.Server, logger log.Logger) *Collector {
+func NewCollector(factory passenger.ServerFactory, logger log.Logger) *Collector {
 	return &Collector{
-		server: server,
-		logger: logger,
+		factory:    factory,
+		servers:    factory.FindInstances(),
+		lastUpdate: time.Now(),
+		logger:     logger,
 	}
 }
 
@@ -42,26 +47,37 @@ func (collector *Collector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- ProcessProcessedCounterDesc
 }
 
+func (collector *Collector) updateServers() {
+	if time.Since(collector.lastUpdate) < 5*time.Minute {
+		return
+	}
+	collector.servers = collector.factory.FindInstances()
+	collector.lastUpdate = time.Now()
+}
+
 // Collect implements the prometheus.Collector interface.
 //
 // Get new metrics from passenger,and send them.
 func (collector *Collector) Collect(ch chan<- prometheus.Metric) {
-	info, err := collector.server.Metrics()
-	if err != nil {
-		_ = level.Error(collector.logger).Log(logging.Err(&err))
-		_ = level.Error(collector.logger).Log(logging.Msg("restart process."))
-		panic(err)
-	}
-	for _, sg := range info.SuperGroups {
-		shortName := sg.Group.Name
-		if i := strings.LastIndex(shortName, "/"); i > 0 {
-			shortName = shortName[i+1:]
+	collector.updateServers()
+	for _, server := range collector.servers {
+		info, err := server.Metrics()
+		if err != nil {
+			_ = level.Error(collector.logger).Log(logging.Err(&err))
+			continue
 		}
-		ch <- prometheus.MustNewConstMetric(WaitListSizeGaugeDesc, prometheus.GaugeValue, float64(sg.Group.GetWaitListSize), shortName)
-		ch <- prometheus.MustNewConstMetric(ProcessCountGaugeDesc, prometheus.GaugeValue, float64(len(sg.Group.Processes)), shortName)
-		for _, p := range sg.Group.Processes {
-			ch <- prometheus.MustNewConstMetric(ProcessRealMemoryBytesGaugeDesc, prometheus.GaugeValue, float64(p.RealMemory*1024), shortName, p.PID)
-			ch <- prometheus.MustNewConstMetric(ProcessProcessedCounterDesc, prometheus.CounterValue, float64(p.Processed), shortName, p.PID)
+		instanceID := server.InstanceID()
+		for _, sg := range info.SuperGroups {
+			shortName := sg.Group.Name
+			if i := strings.LastIndex(shortName, "/"); i > 0 {
+				shortName = shortName[i+1:]
+			}
+			ch <- prometheus.MustNewConstMetric(WaitListSizeGaugeDesc, prometheus.GaugeValue, float64(sg.Group.GetWaitListSize), instanceID, shortName)
+			ch <- prometheus.MustNewConstMetric(ProcessCountGaugeDesc, prometheus.GaugeValue, float64(len(sg.Group.Processes)), instanceID, shortName)
+			for _, p := range sg.Group.Processes {
+				ch <- prometheus.MustNewConstMetric(ProcessRealMemoryBytesGaugeDesc, prometheus.GaugeValue, float64(p.RealMemory*1024), instanceID, shortName, p.PID)
+				ch <- prometheus.MustNewConstMetric(ProcessProcessedCounterDesc, prometheus.CounterValue, float64(p.Processed), instanceID, shortName, p.PID)
+			}
 		}
 	}
 }

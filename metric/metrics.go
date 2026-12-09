@@ -14,7 +14,7 @@ var (
 	WaitListSizeGaugeDesc = prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, "", "wait_list_size"),
 		"number of requests in queue with each application",
-		[]string{"name"},
+		[]string{"passenger_instance", "name"},
 		nil,
 	)
 
@@ -22,7 +22,7 @@ var (
 	ProcessCountGaugeDesc = prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, "", "process_count"),
 		"number of current application processes with each application",
-		[]string{"name"},
+		[]string{"passenger_instance", "name"},
 		nil,
 	)
 
@@ -30,7 +30,7 @@ var (
 	ProcessRealMemoryBytesGaugeDesc = prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, "", "process_real_memory_bytes"),
 		"memory usage of process in each PID",
-		[]string{"name", "pid"},
+		[]string{"passenger_instance", "name", "pid"},
 		nil,
 	)
 
@@ -38,7 +38,7 @@ var (
 	ProcessProcessedCounterDesc = prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, "", "process_processed"),
 		"the number of requests handled by each process",
-		[]string{"name", "pid"},
+		[]string{"passenger_instance", "name", "pid"},
 		nil,
 	)
 )

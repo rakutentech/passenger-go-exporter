@@ -9,14 +9,15 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/rakutentech/passenger-go-exporter/logging"
+	"github.com/rakutentech/passenger-go-exporter/passenger"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestDescribeMock(t *testing.T) {
-	server := MockServer{}
+	factory := &MockServerFactory{Servers: []passenger.Server{MockServer{}}}
 	logger := logging.NewLogger("logfmt", "info")
 
-	collector := NewCollector(server, logger)
+	collector := NewCollector(factory, logger)
 
 	metrics := []*prometheus.Desc{
 		WaitListSizeGaugeDesc,
@@ -35,10 +36,10 @@ func TestDescribeMock(t *testing.T) {
 }
 
 func TestCollectMock(t *testing.T) {
-	server := MockServer{}
+	factory := &MockServerFactory{Servers: []passenger.Server{MockServer{}}}
 	logger := logging.NewLogger("logfmt", "info")
 
-	collector := NewCollector(server, logger)
+	collector := NewCollector(factory, logger)
 
 	metrics := []*prometheus.Desc{
 		WaitListSizeGaugeDesc,
@@ -49,20 +50,20 @@ func TestCollectMock(t *testing.T) {
 
 	metricch := make(chan prometheus.Metric, len(metrics))
 	collector.Collect(metricch)
+	close(metricch)
 
 	count := 0
-	for range metrics {
-		<-metricch
+	for range metricch {
 		count++
 	}
 	assert.Equal(t, 4, count)
 }
 
 func TestCollectError(t *testing.T) {
-	server := ErrorMockServer{}
+	factory := &MockServerFactory{Servers: []passenger.Server{ErrorMockServer{}}}
 	logger := logging.NewLogger("logfmt", "info")
 
-	collector := NewCollector(server, logger)
+	collector := NewCollector(factory, logger)
 
 	metrics := []*prometheus.Desc{
 		WaitListSizeGaugeDesc,
@@ -75,12 +76,65 @@ func TestCollectError(t *testing.T) {
 
 	defer func() {
 		o := recover()
-		v, ok := o.(error)
-		if !ok || v.Error() != "mock error" {
-			assert.Fail(t, "unknown error", "unknown error [%+v]", o)
+		if o != nil {
+			assert.Fail(t, "unexpected panic", "unexpected panic [%+v]", o)
 		}
 	}()
 
 	collector.Collect(metricch)
-	assert.Fail(t, "Not catch error", "Not catch error")
+	close(metricch)
+
+	count := 0
+	for range metricch {
+		count++
+	}
+	assert.Equal(t, 0, count)
+}
+
+func TestCollectMultiInstance(t *testing.T) {
+	factory := &MockServerFactory{Servers: []passenger.Server{MockServer{}, MockServer{}}}
+	logger := logging.NewLogger("logfmt", "info")
+
+	collector := NewCollector(factory, logger)
+
+	metrics := []*prometheus.Desc{
+		WaitListSizeGaugeDesc,
+		ProcessCountGaugeDesc,
+		ProcessRealMemoryBytesGaugeDesc,
+		ProcessProcessedCounterDesc,
+	}
+
+	metricch := make(chan prometheus.Metric, len(metrics)*2)
+	collector.Collect(metricch)
+	close(metricch)
+
+	count := 0
+	for range metricch {
+		count++
+	}
+	assert.Equal(t, 8, count)
+}
+
+func TestCollectPartialError(t *testing.T) {
+	factory := &MockServerFactory{Servers: []passenger.Server{ErrorMockServer{}, MockServer{}}}
+	logger := logging.NewLogger("logfmt", "info")
+
+	collector := NewCollector(factory, logger)
+
+	metrics := []*prometheus.Desc{
+		WaitListSizeGaugeDesc,
+		ProcessCountGaugeDesc,
+		ProcessRealMemoryBytesGaugeDesc,
+		ProcessProcessedCounterDesc,
+	}
+
+	metricch := make(chan prometheus.Metric, len(metrics))
+	collector.Collect(metricch)
+	close(metricch)
+
+	count := 0
+	for range metricch {
+		count++
+	}
+	assert.Equal(t, 4, count)
 }

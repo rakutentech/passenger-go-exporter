@@ -29,34 +29,41 @@ func main() {
 
 	logger := logging.NewLogger(*logfmt, *loglevel)
 
-	// Search passenge instance.
-	_ = level.Info(logger).Log(logging.Msg("Searching passenger instance."))
+	// Search passenger instances.
+	_ = level.Info(logger).Log(logging.Msg("Searching passenger instances."))
 	c := passenger.Context{}
 	factory := passenger.CreateFactory(c)
-	server := factory.FindInstance()
+	var servers []passenger.Server
 	for i := 0; i < 20; i++ {
-		if server != nil {
+		servers = factory.FindInstances()
+		if len(servers) > 0 {
 			break
 		}
 		_ = level.Info(logger).Log(logging.Msg("passenger not found. wait 200ms."))
 		time.Sleep(time.Millisecond * 200)
-		server = factory.FindInstance()
 	}
-	if server == nil {
+	if len(servers) == 0 {
 		_ = level.Error(logger).Log(logging.Msg("passenger not found."))
 		return
 	}
-	_ = level.Info(logger).Log(logging.Msg("Found passenger instance."))
+	_ = level.Info(logger).Log(logging.Msgf("Found %d passenger instance(s).", len(servers)))
 
 	// Collector setup.
-	collector := metric.NewCollector(server, logger)
+	collector := metric.NewCollector(factory, logger)
 	prometheus.MustRegister(collector)
 	_ = level.Info(logger).Log(logging.Msgf("Starting passenger-go-exporter[port %d]", *listenPort))
 
 	// HTTP Server setup.
 	http.Handle("/metrics", promhttp.Handler())
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		if server.IsEnabled() {
+		allEnabled := true
+		for _, server := range servers {
+			if !server.IsEnabled() {
+				allEnabled = false
+				break
+			}
+		}
+		if allEnabled {
 			w.WriteHeader(http.StatusOK)
 		} else {
 			w.WriteHeader(http.StatusServiceUnavailable)
