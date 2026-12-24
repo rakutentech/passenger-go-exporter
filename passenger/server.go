@@ -27,7 +27,7 @@ type ServerFactory interface {
 type Context struct {
 }
 
-// CreateFactory returns the appropriate sever instance factory.
+// CreateFactory returns the appropriate server instance factory.
 //
 // This is for expansion in future.
 //

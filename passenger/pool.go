@@ -11,7 +11,7 @@ import (
 	"golang.org/x/net/html/charset"
 )
 
-// PoolInfo is the structure retuened by passenger-status.
+// PoolInfo is the structure returned by passenger-status.
 type PoolInfo struct {
 	XMLName          xml.Name     `xml:"info"`
 	PassengerVersion string       `xml:"passenger_version"`
@@ -22,7 +22,7 @@ type PoolInfo struct {
 	SuperGroups      []SuperGroup `xml:"supergroups>supergroup"`
 }
 
-// SuperGroup is the structure retuened by passenger-status.
+// SuperGroup is the structure returned by passenger-status.
 type SuperGroup struct {
 	Name            string `xml:"name"`
 	State           string `xml:"state"`
@@ -31,7 +31,7 @@ type SuperGroup struct {
 	Group           Group  `xml:"group"`
 }
 
-// Group is the structure retuened by passenger-status.
+// Group is the structure returned by passenger-status.
 type Group struct {
 	Name            string    `xml:"name"`
 	UUID            string    `xml:"uuid"`
@@ -40,7 +40,7 @@ type Group struct {
 	Processes       []Process `xml:"processes>process"`
 }
 
-// Process is the structure retuened by passenger-status.
+// Process is the structure returned by passenger-status.
 type Process struct {
 	PID        string  `xml:"pid"`
 	Enabled    string  `xml:"enabled"`

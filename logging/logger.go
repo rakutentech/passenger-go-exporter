@@ -13,7 +13,7 @@ import (
 //
 // logfmt is output log format.
 // loglevel is output log level.
-// More details,Plase check the following URL.
+// For more details, please check the following URL.
 // https://godoc.org/github.com/prometheus/common/promlog/flag
 func NewLogger(logfmt string, loglevel string) log.Logger {
 	promLogLevel := &promlog.AllowedLevel{}
