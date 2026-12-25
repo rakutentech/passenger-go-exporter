@@ -16,7 +16,7 @@ import (
 
 // Collector implements the prometheus.Collector interface.
 //
-// For more details, Please check following site.
+// For more details, please check the following site.
 //
 // https://godoc.org/github.com/prometheus/client_golang/prometheus#Collector
 type Collector struct {
@@ -44,7 +44,7 @@ func (collector *Collector) Describe(ch chan<- *prometheus.Desc) {
 
 // Collect implements the prometheus.Collector interface.
 //
-// Get new metrics from passenger,and send them.
+// Get new metrics from passenger, and send them.
 func (collector *Collector) Collect(ch chan<- prometheus.Metric) {
 	info, err := collector.server.Metrics()
 	if err != nil {

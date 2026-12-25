@@ -4,5 +4,5 @@
 
 // Contained Prometheus Component for monitoring Passenger application.
 //
-// If you want to know the metrics or so on, ,Please refer to the README.
+// If you want to know the metrics or so on, please refer to the README.
 package main
